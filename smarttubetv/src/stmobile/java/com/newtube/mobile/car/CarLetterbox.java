@@ -25,10 +25,14 @@ import androidx.media3.ui.AspectRatioFrameLayout;
  * {@link Presentation} on that display holds an {@link AspectRatioFrameLayout} in zoom mode with
  * a {@link SurfaceView} inside. The player renders into that SurfaceView, so the picture keeps
  * its shape and covers the whole screen; whatever does not fit (a little at the top and bottom of
- * a 16:9 video on a wide screen) is cropped. Vertical videos (Shorts) are shown whole instead,
- * with black bars at the sides. Never distorted.</p>
+ * a 16:9 video on a wide screen) is cropped. When filling would crop more than about 10% (a very
+ * wide screen, the narrow split-screen column, a vertical Short), the whole picture is shown
+ * with black bars instead. Never distorted.</p>
  */
 final class CarLetterbox {
+    /** Fill the screen only if that crops at most about 10% of the picture. */
+    private static final float MAX_FILL_CROP = 1.12f;
+
     interface Listener {
         /** The video surface is ready: give it to the player. */
         void onVideoSurfaceReady(@NonNull Surface surface);
@@ -44,10 +48,17 @@ final class CarLetterbox {
     @Nullable
     private Surface mVideoSurface;
     private float mAspectRatio;
+    /** The part of the car screen the video gets, in pixels (the whole surface until told). */
+    private int mBoxWidth;
+    private final int mBoxHeight;
+    private final int mSurfaceWidth;
 
     /** @throws RuntimeException if the virtual display or its window cannot be created. */
     CarLetterbox(@NonNull Context context, @NonNull Surface hostSurface, int width, int height,
             int dpi, @NonNull Listener listener) {
+        mBoxWidth = width;
+        mBoxHeight = height;
+        mSurfaceWidth = width;
         DisplayManager displayManager = context.getSystemService(DisplayManager.class);
         mDisplay = displayManager.createVirtualDisplay("NewTubeCar", width, height,
                 Math.max(dpi, 1), hostSurface, 0);
@@ -99,6 +110,7 @@ final class CarLetterbox {
             root.addView(mVisibleBox, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
+            updateResizeMode();
             mPresentation.setContentView(root);
             mPresentation.show();
         } catch (RuntimeException e) {
@@ -113,12 +125,22 @@ final class CarLetterbox {
             return;
         }
         mAspectRatio = aspectRatio;
-        // Landscape fills the screen (a thin crop at most). A vertical video would lose most of
-        // its picture that way, so it is shown whole, with black bars at the sides.
-        mFrame.setResizeMode(aspectRatio < 1f
-                ? AspectRatioFrameLayout.RESIZE_MODE_FIT
-                : AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
         mFrame.setAspectRatio(aspectRatio);
+        updateResizeMode();
+    }
+
+    /**
+     * Fill the space only when that crops very little; otherwise show the whole picture with
+     * black bars. Car screens vary a lot (wide 2.5:1 screens, the split screen with a narrow
+     * column), and filling them cut off much of the picture: heads, subtitles, scores.
+     */
+    private void updateResizeMode() {
+        float video = mAspectRatio > 0 ? mAspectRatio : 16f / 9f;
+        float box = mBoxHeight > 0 ? mBoxWidth / (float) mBoxHeight : video;
+        float ratio = box > video ? box / video : video / box;
+        mFrame.setResizeMode(ratio <= MAX_FILL_CROP
+                ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                : AspectRatioFrameLayout.RESIZE_MODE_FIT);
     }
 
     /**
@@ -131,12 +153,15 @@ final class CarLetterbox {
         if (area == null || area.isEmpty()) {
             params = new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+            mBoxWidth = mSurfaceWidth;
         } else {
+            mBoxWidth = area.width();
             params = new FrameLayout.LayoutParams(area.width(),
                     FrameLayout.LayoutParams.MATCH_PARENT, Gravity.TOP | Gravity.START);
             params.leftMargin = area.left;
         }
         mVisibleBox.setLayoutParams(params);
+        updateResizeMode();
     }
 
     /** Tears down the window and the virtual display (the video surface is reported gone first). */

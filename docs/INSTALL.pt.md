@@ -106,6 +106,9 @@ software; num Xiaomi toca na versão do MIUI/HyperOS.*
      **NewTube-Android-Auto-computer-installer.zip** da
      [versão mais recente](https://github.com/ruipereira1/newtube-android-auto/releases/latest).
   3. No telemóvel, toca em **Permitir** (depuração USB) e depois em **Instalar** / **Atualizar**.
+- Ainda não aparece (sobretudo em telemóveis mais antigos)? Nas definições do **Android Auto** no
+  telemóvel, desce até ao fim e toca **10 vezes** em **Versão**. Depois, no menu **⋮**, abre
+  **Definições de programador** e ativa **Fontes desconhecidas**. Desliga e volta a ligar o carro.
 
 ## Atualizar
 

@@ -7,31 +7,24 @@
 # accepts. Use it for the first install and for every update.
 #
 # Usage: double-click Install.bat. It uses the NewTube APK next to it, or downloads the latest
-# one from GitHub.
+# one for the phone's CPU from GitHub. Android 10 and older: the system installer there cannot name
+# Google Play, so the APK goes through "pm install -i com.android.vending" instead.
 #   .\install.ps1 [-Apk <path or https URL>]
 param([string]$Apk = "")
 
 $ErrorActionPreference = "Continue"   # adb writes progress to stderr
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$latest = "https://github.com/ruipereira1/newtube-android-auto/releases/latest/download/NewTube-Android-Auto-arm64-v8a.apk"
+$latest = "https://github.com/ruipereira1/newtube-android-auto/releases/latest/download/NewTube-Android-Auto"
 $packages = @("io.github.aleixrodriala.arc.auto", "io.github.aleixrodriala.arc.auto.debug")
 
 function Say($t) { Write-Host $t }
 function Fail($t) { Write-Host ""; Write-Host "ERROR: $t" -ForegroundColor Red; exit 1 }
 
-# 1. The APK: an argument, the newest NewTube*.apk next to this script, or the latest release.
+# 1. The APK: an argument or the newest NewTube*.apk next to this script (else downloaded below).
 if (-not $Apk) {
     $found = Get-ChildItem -Path $here -Filter "NewTube*.apk" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    if ($found) { $Apk = $found.FullName } else { $Apk = $latest }
+    if ($found) { $Apk = $found.FullName }
 }
-if ($Apk -match '^https?://') {
-    $dest = Join-Path $env:TEMP "NewTube-Auto-download.apk"
-    Say "Downloading the app: $Apk"
-    Invoke-WebRequest $Apk -OutFile $dest -ErrorAction Stop
-    $Apk = $dest
-}
-if (-not (Test-Path $Apk)) { Fail "APK not found: $Apk" }
-Say "APK: $Apk"
 
 # 2. adb: on PATH, or Google's platform-tools downloaded once next to this script.
 $adb = (Get-Command adb -ErrorAction SilentlyContinue).Source
@@ -62,6 +55,34 @@ if (-not $serial) {
 if (-not $serial) { Fail "No phone found." }
 Say "Phone: $serial"
 function P { A -s $serial @args }
+$sdk = 99; $v = 0
+if ([int]::TryParse(((P shell getprop ro.build.version.sdk) -join '').Trim(), [ref]$v) -and $v -gt 0) { $sdk = $v }
+$cpu = ((P shell getprop ro.product.cpu.abi) -join '').Trim()
+$abi = if ($cpu -like 'arm64*') { 'arm64-v8a' } elseif ($cpu -like 'armeabi*') { 'armeabi-v7a' } else { 'universal' }
+Say "Android SDK $sdk, CPU $cpu"
+# The APK bundled in the zip is the 64-bit one: a 32-bit phone needs its own.
+if ($Apk -and $Apk -notmatch '^https?://' -and (Split-Path -Leaf $Apk) -match 'arm64' -and $abi -ne 'arm64-v8a') { $Apk = "" }
+if (-not $Apk) { $Apk = "$latest-$abi.apk" }
+if ($Apk -match '^https?://') {
+    $dest = Join-Path $env:TEMP "NewTube-Auto-download.apk"
+    Say "Downloading the app: $Apk"
+    Invoke-WebRequest $Apk -OutFile $dest -ErrorAction Stop
+    $Apk = $dest
+}
+if (-not (Test-Path $Apk)) { Fail "APK not found: $Apk" }
+Say "APK: $Apk"
+
+# Android 10 and older: pm install with Google Play as the installer.
+if ($sdk -lt 30) {
+    Say "Installing (Android 10 or older)... accept any prompt on the phone."
+    P push $Apk /data/local/tmp/NewTube-Auto.apk | Out-Null
+    $out = ((P shell pm install -r -i com.android.vending /data/local/tmp/NewTube-Auto.apk) -join ' ').Trim()
+    P shell rm -f /data/local/tmp/NewTube-Auto.apk | Out-Null
+    if ($out -notmatch 'Success') { Fail "The phone refused the install: $out" }
+    Say ""
+    Write-Host "Done. Android Auto will list NewTube; reconnect the car." -ForegroundColor Green
+    exit 0
+}
 
 function State {
     $out = @()

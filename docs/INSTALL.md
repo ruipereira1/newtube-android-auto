@@ -103,6 +103,9 @@ Done: **You → Android Auto** says **Ready**.
      **NewTube-Android-Auto-computer-installer.zip** from the
      [latest release](https://github.com/ruipereira1/newtube-android-auto/releases/latest).
   3. On the phone, tap **Allow** (USB debugging) and then **Install** / **Update**.
+- Still missing (mostly on older phones)? In the phone's **Android Auto** settings, scroll to the
+  bottom and tap **Version** **10 times**. Then, in the **⋮** menu, open **Developer settings** and
+  turn on **Unknown sources**. Disconnect and reconnect the car.
 
 ## Updating
 

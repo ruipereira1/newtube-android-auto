@@ -1433,6 +1433,10 @@ public class MobileBrowseActivity extends MobileActivity
         } else if (com.newtube.mobile.car.setup.CarSetup.isReadyForAndroidAuto(this)) {
             title.setText(R.string.car_setup_row_ready);
             summary.setText(R.string.car_setup_row_summary_ready);
+        } else if (android.os.Build.VERSION.SDK_INT < 30) {
+            // Android 10 and older can't reinstall itself as a Play install (no Wireless debugging).
+            title.setText(R.string.car_setup_row_ready);
+            summary.setText(R.string.car_setup_row_summary_old_android);
         } else {
             title.setText(R.string.car_setup_row_activate);
             summary.setText(R.string.car_setup_row_summary_not_ready);

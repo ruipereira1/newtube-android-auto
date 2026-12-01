@@ -531,7 +531,9 @@
     <string name="car_setup_status_ready_detail">Android Auto shows NewTube on the car screen.</string>
     <string name="car_setup_status_not_ready_title">Not on Android Auto yet</string>
     <string name="car_setup_status_not_ready">Android Auto only lists apps installed by the Play Store. NewTube can reinstall itself that way, from this phone, with no cable or computer.</string>
-    <string name="car_setup_status_old_android">This needs Android 11 or newer. Use the computer installer: newtube-auto-instalar.netlify.app</string>
+    <string name="car_setup_allow_installs">Allow NewTube to install apps, then come back and tap Update again.</string>
+    <string name="car_setup_row_summary_old_android">Updates · Unknown sources in Android Auto</string>
+    <string name="car_setup_status_old_android">Android 10 or older: updates install here as usual. For NewTube to show in the car, turn on Unknown sources once in Android Auto: Android Auto settings → tap Version 10 times → ⋮ → Developer settings.</string>
     <string name="car_setup_version">Installed: %1$s</string>
     <string name="car_setup_version_local">a build made on a computer</string>
     <string name="car_setup_latest">Latest published: %1$s</string>

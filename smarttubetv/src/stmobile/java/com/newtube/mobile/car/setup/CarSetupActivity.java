@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -17,6 +18,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.core.content.FileProvider;
 
 import com.google.android.material.button.MaterialButton;
 import com.liskovsoft.smartyoutubetv2.tv.R;
@@ -128,9 +130,19 @@ public class CarSetupActivity extends MobileActivity {
             bindGuide();
         }
         mSecondary.setVisibility(View.GONE);
-        mPrimary.setEnabled(supported && !mChecking);
+        mPrimary.setEnabled(!mChecking);
         if (!supported) {
-            mPrimary.setVisibility(View.GONE);
+            // Android 10 and older have no Wireless debugging: updates go through the phone's own
+            // installer, and Android Auto's "Unknown sources" lets it list the app (see the text).
+            mPrimary.setVisibility(View.VISIBLE);
+            if (CarUpdates.hasUpdate(this)) {
+                String size = latest.size > 0 ? Formatter.formatShortFileSize(this, latest.size) : "";
+                mPrimary.setText(getString(R.string.car_setup_action_update, latest.tag, size));
+                mPrimary.setOnClickListener(v -> legacyUpdate(latest));
+            } else {
+                mPrimary.setText(mChecking ? R.string.car_setup_step_checking : R.string.car_setup_action_check);
+                mPrimary.setOnClickListener(v -> check(true));
+            }
             return;
         }
         mPrimary.setVisibility(View.VISIBLE);
@@ -316,6 +328,65 @@ public class CarSetupActivity extends MobileActivity {
 
     private void update(CarUpdates.Release release) {
         run(release);
+    }
+
+    /**
+     * Android 10 and older: downloads {@code release} on Wi-Fi and hands it to the phone's own
+     * installer. Without Wireless debugging the installer of record can't be set to Google Play
+     * from here, so Android Auto lists the app through its "Unknown sources" setting instead.
+     */
+    private void legacyUpdate(CarUpdates.Release release) {
+        if (!CarSetup.isOnWifi(this)) {
+            Toast.makeText(this, R.string.car_setup_wifi_needed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            Toast.makeText(this, R.string.car_setup_allow_installs, Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+                return;
+            } catch (ActivityNotFoundException ignored) {
+                // No such screen: the installer asks in its own way.
+            }
+        }
+        Context app = getApplicationContext();
+        mWorking = true;
+        mPrimary.setEnabled(false);
+        show(getString(R.string.car_setup_step_download, 0));
+        new Thread(() -> {
+            try {
+                File apk = CarUpdates.download(app, release, (bytes, total) -> {
+                    if (total > 0) {
+                        showFromWorker(getString(R.string.car_setup_step_download, (int) (bytes * 100 / total)));
+                    }
+                });
+                Uri uri = FileProvider.getUriForFile(app, app.getPackageName() + ".update_provider", apk);
+                @SuppressWarnings("deprecation")
+                Intent install = new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        .putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, CarSetup.PLAY);
+                mMain.post(() -> {
+                    try {
+                        startActivity(install);
+                        show(getString(R.string.car_setup_step_install));
+                    } catch (ActivityNotFoundException e) {
+                        show(getString(R.string.car_setup_error, String.valueOf(e.getMessage())));
+                    }
+                });
+            } catch (Exception e) {
+                showFromWorker(getString(R.string.car_setup_error, String.valueOf(e.getMessage())));
+            } finally {
+                mMain.post(() -> {
+                    mWorking = false;
+                    mPrimary.setEnabled(true);
+                    if (!isFinishing()) {
+                        bind();
+                    }
+                });
+            }
+        }, "car-legacy-update").start();
     }
 
     /** Downloads {@code release} (or takes this app's own APK) and opens the installer. */

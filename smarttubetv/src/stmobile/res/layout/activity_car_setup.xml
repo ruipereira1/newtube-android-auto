@@ -159,6 +159,7 @@
             </LinearLayout>
 
             <TextView
+                android:id="@+id/car_setup_footer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"

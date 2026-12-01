@@ -87,6 +87,10 @@ public class CarSetupActivity extends MobileActivity {
             bind();
         });
         findViewById(R.id.car_setup_back).setOnClickListener(v -> finish());
+        if (Build.VERSION.SDK_INT < 30) {
+            // It explains Wireless debugging, which Android 10 and older don't have.
+            findViewById(R.id.car_setup_footer).setVisibility(View.GONE);
+        }
         CarUpdates.clearDownload(this);
         // Opened on purpose: always ask GitHub (a few KB), so the release shown is never stale.
         check(false);
@@ -95,6 +99,10 @@ public class CarSetupActivity extends MobileActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (Build.VERSION.SDK_INT < 30 && !mWorking) {
+            // Back from the installer (cancelled or failed): its prompt no longer applies.
+            mProgress.setVisibility(View.GONE);
+        }
         mWirelessSeen = false;
         bind();
     }

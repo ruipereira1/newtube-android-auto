@@ -17,8 +17,9 @@ public final class MobileGrid {
 
     public static int computeSpanCount(Context context) {
         Configuration configuration = context.getResources().getConfiguration();
+        boolean tv = TvMode.isTv(context);
         if (configuration.screenWidthDp != Configuration.SCREEN_WIDTH_DP_UNDEFINED) {
-            return computeSpanCountForWidthDp(configuration.screenWidthDp);
+            return computeSpanCountForWidthDp(configuration.screenWidthDp, tv);
         }
 
         // Old devices/configuration contexts can omit screenWidthDp. Keep a metrics fallback for
@@ -26,7 +27,7 @@ public final class MobileGrid {
         // landscape/PiP window while another Activity is being brought back to the foreground.
         DisplayMetrics metrics = context.getResources().getDisplayMetrics();
         int widthDp = Math.round(metrics.widthPixels / metrics.density);
-        return computeSpanCountForWidthDp(widthDp);
+        return computeSpanCountForWidthDp(widthDp, tv);
     }
 
     /**
@@ -38,10 +39,22 @@ public final class MobileGrid {
                 || configuration.screenWidthDp == Configuration.SCREEN_WIDTH_DP_UNDEFINED) {
             return 1;
         }
-        return computeSpanCountForWidthDp(configuration.screenWidthDp);
+        return computeSpanCountForWidthDp(configuration.screenWidthDp, TvMode.isTvCached());
     }
 
     static int computeSpanCountForWidthDp(int widthDp) {
         return Math.max(1, Math.round(widthDp / 460f));
+    }
+
+    /**
+     * NEWTUBE(android-tv): a TV is watched from across the room on a wide screen, so its grid
+     * packs more, smaller cards - about 240dp each, 4 per row on a 1080p TV (960dp) - like the
+     * official TV apps, instead of the phone's 2 big ones.
+     */
+    static int computeSpanCountForWidthDp(int widthDp, boolean tv) {
+        if (tv) {
+            return Math.max(2, Math.round(widthDp / 240f));
+        }
+        return computeSpanCountForWidthDp(widthDp);
     }
 }

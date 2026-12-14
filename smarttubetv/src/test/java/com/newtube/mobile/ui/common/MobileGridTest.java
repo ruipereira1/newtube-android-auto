@@ -24,4 +24,19 @@ public class MobileGridTest {
     public void spanCountNeverDropsBelowOne() {
         assertEquals(1, MobileGrid.computeSpanCountForWidthDp(0));
     }
+
+    @Test
+    public void tv1080pUsesFourCards() {
+        assertEquals(4, MobileGrid.computeSpanCountForWidthDp(960, true));
+    }
+
+    @Test
+    public void tvNeverDropsBelowTwoCards() {
+        assertEquals(2, MobileGrid.computeSpanCountForWidthDp(0, true));
+    }
+
+    @Test
+    public void notTvKeepsThePhoneGrid() {
+        assertEquals(2, MobileGrid.computeSpanCountForWidthDp(960, false));
+    }
 }

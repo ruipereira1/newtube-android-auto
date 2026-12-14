@@ -73,6 +73,7 @@ public abstract class MobileActivity extends MotherActivity {
         ThemeMode.applyPalette(this);
         super.onCreate(savedInstanceState);
         MobileSnackbar.install(getApplication()); // NEWTUBE(snackbar): tracks the screen in front
+        TvFocusRing.install(this); // NEWTUBE(android-tv): visible focus for the remote's arrows
         mThemedLook = ThemeMode.currentLook(this);
         ThemeMode.register(this);
     }
@@ -81,6 +82,15 @@ public abstract class MobileActivity extends MotherActivity {
     protected void onDestroy() {
         ThemeMode.unregister(this);
         super.onDestroy();
+    }
+
+    /** NEWTUBE(android-tv): the remote's arrows stay inside a grid sideways (TvGridEdges). */
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (TvMode.isTv(this) && TvGridEdges.consume(this, event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override

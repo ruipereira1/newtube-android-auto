@@ -26,9 +26,11 @@
         android:name="android.software.leanback"
         android:required="false"
         tools:replace="android:required" />
+    <!-- NEWTUBE(android-tv): no touchscreen needed, so Android TV boxes and TVs can install the
+         app too (phones still have theirs). -->
     <uses-feature
         android:name="android.hardware.touchscreen"
-        android:required="true"
+        android:required="false"
         tools:replace="android:required" />
 
     <!-- Background audio: a media-playback foreground service (MobilePlaybackService) keeps the
@@ -101,6 +103,7 @@
     <application
         android:name="com.newtube.mobile.MobileMainApplication"
         android:theme="@style/Theme.NewTube"
+        android:banner="@drawable/tv_banner"
         tools:replace="android:name,android:theme">
 
         <!-- The TV manifest makes Splash singleInstance, which puts it in a separate task and
@@ -114,7 +117,14 @@
             android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|layoutDirection|uiMode"
             android:theme="@style/Theme.NewTube"
-            tools:replace="android:launchMode,android:configChanges" />
+            tools:replace="android:launchMode,android:configChanges">
+            <!-- NEWTUBE(android-tv): shows the app on Android TV / Google TV home screens and in
+                 their app lists (with the banner above). -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name="com.newtube.mobile.ui.browse.MobileBrowseActivity"

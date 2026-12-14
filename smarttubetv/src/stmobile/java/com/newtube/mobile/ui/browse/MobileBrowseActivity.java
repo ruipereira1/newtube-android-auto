@@ -914,7 +914,48 @@ public class MobileBrowseActivity extends MobileActivity
         if (CastVolumeKeys.onDispatchKeyEvent(this, event)) {
             return true;
         }
+        if (onTvBackInFeed(event)) {
+            return true;
+        }
         return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * NEWTUBE(android-tv): on a TV the feed scrolls for ever, so the remote's arrows never reach
+     * the tabs at the bottom. Back from inside the feed now does what it does in the TV apps:
+     * the feed glides back to the top and the focus moves to the tab you are on. Back from the
+     * tabs works as before (leaves Home).
+     */
+    private boolean onTvBackInFeed(KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_BACK
+                || !com.newtube.mobile.ui.common.TvMode.isTv(this)
+                || mContentGrid == null || mBottomNav == null
+                || mContentGrid.getVisibility() != View.VISIBLE || mBottomNav.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        View focused = getCurrentFocus();
+        if (focused == null || !isInside(focused, mContentGrid)) {
+            return false;
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+            View tab = mBottomNav.findViewById(mBottomNav.getSelectedItemId());
+            if (tab == null || !tab.requestFocus()) {
+                mBottomNav.requestFocus();
+            }
+            if (mContentGrid.canScrollVertically(-1)) {
+                smoothScrollGridToTop();
+            }
+        }
+        return true;
+    }
+
+    private static boolean isInside(View view, View ancestor) {
+        for (android.view.ViewParent parent = view.getParent(); parent instanceof View; parent = parent.getParent()) {
+            if (parent == ancestor) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

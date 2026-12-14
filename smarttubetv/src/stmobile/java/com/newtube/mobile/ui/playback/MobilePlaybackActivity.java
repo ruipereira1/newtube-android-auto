@@ -3051,7 +3051,101 @@ public class MobilePlaybackActivity extends MobileActivity
         if (CastVolumeKeys.onDispatchKeyEvent(this, event)) {
             return true;
         }
+        if (com.newtube.mobile.ui.common.TvMode.isTv(this) && onTvRemoteKey(event)) {
+            return true;
+        }
         return super.dispatchKeyEvent(event);
+    }
+
+    /** NEWTUBE(android-tv): one press of the remote's arrows seeks this far. */
+    private static final long TV_SEEK_STEP_MS = 10_000;
+
+    /**
+     * NEWTUBE(android-tv): the player with a TV remote. The touch controls only answer taps, so on
+     * a TV:
+     * <ul>
+     *     <li>media keys (play/pause, fast-forward, rewind) always work;</li>
+     *     <li>with the controls hidden, OK pauses or plays, left/right seek 10 s back/forward and
+     *     up/down show the controls - each also brings the controls up, so you see what happened;</li>
+     *     <li>with the controls shown, the arrows move between the buttons as usual (and every key
+     *     keeps them up a while longer).</li>
+     * </ul>
+     * Back is left alone: it closes the controls' sheets and the player the same way as on a phone.
+     *
+     * @return true if the key was handled here
+     */
+    private boolean onTvRemoteKey(KeyEvent event) {
+        if (mIsStopped) {
+            return false;
+        }
+        int code = event.getKeyCode();
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        boolean firstDown = down && event.getRepeatCount() == 0;
+        switch (code) {
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                if (firstDown) {
+                    boolean playing = mExoPlayerController != null && mExoPlayerController.getPlayWhenReady();
+                    boolean wanted = code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                            || (code == KeyEvent.KEYCODE_MEDIA_PLAY) != playing;
+                    if (wanted) {
+                        togglePlayPause();
+                    }
+                    showControlsInternal(!mControlsVisible);
+                }
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+                if (down) {
+                    seekByFromCar(code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ? TV_SEEK_STEP_MS : -TV_SEEK_STEP_MS);
+                    showControlsInternal(!mControlsVisible);
+                }
+                return true;
+            default:
+                break;
+        }
+        if (mControlsVisible || isPlayerSheetShown()) {
+            if (down && mControlsVisible) {
+                armAutoHide(); // still navigating the controls: do not hide them under the remote
+            }
+            return false;
+        }
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (firstDown) {
+                    togglePlayPause();
+                    showControlsInternal(true);
+                    focusPlayPause();
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (down) {
+                    seekByFromCar(code == KeyEvent.KEYCODE_DPAD_RIGHT ? TV_SEEK_STEP_MS : -TV_SEEK_STEP_MS);
+                    showControlsInternal(event.getRepeatCount() == 0);
+                    focusPlayPause();
+                }
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (firstDown) {
+                    showControlsInternal(true);
+                    focusPlayPause();
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /** NEWTUBE(android-tv): controls brought up by the remote start on play/pause. */
+    private void focusPlayPause() {
+        if (mPlayPauseButton != null && mPlayPauseButton.isShown()) {
+            mPlayPauseButton.requestFocus();
+        }
     }
 
     private void setupCastOverlay() {

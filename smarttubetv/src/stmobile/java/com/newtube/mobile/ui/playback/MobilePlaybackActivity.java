@@ -1644,7 +1644,12 @@ public class MobilePlaybackActivity extends MobileActivity
         // Re-enabled at the top of onResume, before the texture reattach.
         if (mPlayer != null && !mIsInPip && !mSuppressAutoPip && !isFinishing()
                 && !isCarSurfaceActive()) {
-            setBackgroundAudioMode(true);
+            if (com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+                // NEWTUBE(tv): nobody listens to a TV app in the background - pause, resume on return.
+                mPlayer.setPlayWhenReady(false);
+            } else {
+                setBackgroundAudioMode(true);
+            }
         }
 
         // The minimize drag left the video morphed onto the mini-card rect. Reset it once
@@ -1810,6 +1815,11 @@ public class MobilePlaybackActivity extends MobileActivity
             logPip("leave-skip reason=state");
             return;
         }
+        // NEWTUBE(tv): no picture-in-picture on a TV; leaving pauses the video (onStop).
+        if (com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+            logPip("leave-skip reason=tv");
+            return;
+        }
         if (!Helpers.isPictureInPictureSupported(this)) {
             logPip("leave-skip reason=unsupported");
             return;
@@ -1929,6 +1939,16 @@ public class MobilePlaybackActivity extends MobileActivity
         if (mClosing) {
             return;
         }
+        // NEWTUBE(tv): on a TV, Back closes the video, as on YouTube for TV. The phone's minimize
+        // would leave a mini player playing with sound over Browse, which a remote can't reach.
+        if (com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+            mBackPreview = false;
+            if (mPresenter != null) {
+                mPresenter.onFinish();
+            }
+            finish();
+            return;
+        }
         // NEWTUBE(motion): like YouTube - Back leaves fullscreen first, then minimizes.
         if (!mIsInPip && !mPipEnterPending
                 && layoutOrientation() == Configuration.ORIENTATION_LANDSCAPE) {
@@ -1976,7 +1996,7 @@ public class MobilePlaybackActivity extends MobileActivity
 
     private void onBackGestureStarted() {
         mBackPreview = false;
-        if (mClosing || !canMinimizeByBack()) {
+        if (mClosing || !canMinimizeByBack() || com.newtube.mobile.ui.common.TvMode.isTv(this)) {
             return;
         }
         beginMinimizeMorph();
@@ -2671,6 +2691,7 @@ public class MobilePlaybackActivity extends MobileActivity
      */
     private boolean shouldAutoEnterPip() {
         return !mSuppressAutoPip
+                && !com.newtube.mobile.ui.common.TvMode.isTvCached()
                 && !mDismissDragActive
                 && mIsResumed
                 && !isFinishing()

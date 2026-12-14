@@ -17,7 +17,8 @@ NewTube then shows up on the TV's home screen and in its app list, with its own 
 |---|---|---|
 | Anywhere | Arrows | Move around. A white outline shows where you are. |
 | Video grid | Left / Right at the edge of a row | Stay on that row (they no longer jump to the buttons at the top). |
-| Home feed | Back | Go back to the top and to the tabs at the bottom (Home, Subscriptions, History...). Back again leaves the app. |
+| Home feed | Left on the first column | Jump to the tabs at the bottom (Home, Subscriptions, History...). Up from the tabs goes back to the videos. |
+| Home feed | Back | Go back to the top and to the tabs at the bottom. Back again leaves the app. |
 | Player, controls hidden | OK | Pause / play. |
 | Player, controls hidden | Left / Right | Go 10 seconds back / forward. |
 | Player, controls hidden | Up / Down | Show the controls. |

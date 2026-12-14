@@ -914,10 +914,37 @@ public class MobileBrowseActivity extends MobileActivity
         if (CastVolumeKeys.onDispatchKeyEvent(this, event)) {
             return true;
         }
-        if (onTvBackInFeed(event)) {
+        if (onTvBackInFeed(event) || onTvLeftToTabs(event)) {
             return true;
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * NEWTUBE(android-tv): the TV apps' way to the menu. Left on a card in the feed's first column
+     * jumps to the tab you are on at the bottom (Home, Subscriptions, History...); up from the
+     * tabs goes back into the feed, as Android's own focus search already does. Testers kept
+     * pressing down to reach the tabs, and an endless feed just kept loading videos.
+     */
+    private boolean onTvLeftToTabs(KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_DPAD_LEFT
+                || !com.newtube.mobile.ui.common.TvMode.isTv(this)
+                || mContentGrid == null || mBottomNav == null
+                || mContentGrid.getVisibility() != View.VISIBLE || mBottomNav.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        View focused = getCurrentFocus();
+        if (focused == null || !isInside(focused, mContentGrid)
+                || android.view.FocusFinder.getInstance().findNextFocus(mContentGrid, focused, View.FOCUS_LEFT) != null) {
+            return false; // not in the feed, or not in its first column: left moves inside the feed
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            View tab = mBottomNav.findViewById(mBottomNav.getSelectedItemId());
+            if (tab == null || !tab.requestFocus()) {
+                mBottomNav.requestFocus();
+            }
+        }
+        return true;
     }
 
     /**

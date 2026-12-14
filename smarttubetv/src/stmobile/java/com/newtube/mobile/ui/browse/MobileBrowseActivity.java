@@ -315,6 +315,10 @@ public class MobileBrowseActivity extends MobileActivity
         mErrorAction = findViewById(R.id.mobile_error_action);
         mSearchButton = findViewById(R.id.mobile_search_button);
         mCastButton = findViewById(R.id.mobile_cast_button);
+        if (mCastButton != null && com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+            mCastButton.setVisibility(View.GONE); // NEWTUBE(tv): this IS the TV - nothing to cast to
+        }
+        com.newtube.mobile.ui.common.TvPremium.install(this);
         mTopBar = new BrowseTopBar(this, () -> getOnBackPressedDispatcher().onBackPressed());
 
         mMiniPlayerBar = findViewById(R.id.mobile_mini_player);

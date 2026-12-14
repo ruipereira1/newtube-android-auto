@@ -22,13 +22,17 @@ import android.view.ViewTreeObserver;
  */
 public final class TvFocusRing {
     private static final float STROKE_DP = 3f;
-    private static final float CORNER_DP = 12f;
+    private static final float CORNER_DP = 16f;
     private static final float PADDING_DP = 3f;
+    /** A soft white halo outside the ring, as in the premium design. */
+    private static final float HALO_DP = 7f;
     /** A focused view wider and taller than this share of the window gets no ring. */
     private static final float MAX_SHARE = 0.9f;
 
     private final View mDecor;
     private final GradientDrawable mRing;
+    private final GradientDrawable mHalo;
+    private final int mHaloPad;
     private final int mPadding;
     private final Rect mBounds = new Rect();
     private final Rect mEmpty = new Rect();
@@ -43,8 +47,15 @@ public final class TvFocusRing {
         mRing.setShape(GradientDrawable.RECTANGLE);
         mRing.setCornerRadius(CORNER_DP * density);
         mRing.setStroke(Math.round(STROKE_DP * density), Color.WHITE);
-        mRing.setColor(0x1AFFFFFF); // a faint white wash inside the ring lifts the item a little
+        mRing.setColor(Color.TRANSPARENT); // no wash: the picture under the ring stays clean
         mRing.setBounds(mEmpty);
+        mHaloPad = Math.round(HALO_DP * density);
+        mHalo = new GradientDrawable();
+        mHalo.setShape(GradientDrawable.RECTANGLE);
+        mHalo.setCornerRadius((CORNER_DP + HALO_DP) * density);
+        mHalo.setStroke(mHaloPad, 0x30FFFFFF);
+        mHalo.setColor(Color.TRANSPARENT);
+        mHalo.setBounds(mEmpty);
     }
 
     /** Draws the ring on this screen if the app runs on a TV; does nothing elsewhere. */
@@ -54,6 +65,7 @@ public final class TvFocusRing {
         }
         View decor = activity.getWindow().getDecorView();
         TvFocusRing ring = new TvFocusRing(decor);
+        decor.getOverlay().add(ring.mHalo);
         decor.getOverlay().add(ring.mRing);
         ViewTreeObserver observer = decor.getViewTreeObserver();
         observer.addOnGlobalFocusChangeListener((oldFocus, newFocus) -> ring.update());
@@ -85,6 +97,12 @@ public final class TvFocusRing {
     private void setBounds(Rect bounds) {
         if (!bounds.equals(mRing.getBounds())) {
             mRing.setBounds(bounds);
+            if (bounds.isEmpty()) {
+                mHalo.setBounds(mEmpty);
+            } else {
+                mHalo.setBounds(bounds.left - mHaloPad, bounds.top - mHaloPad,
+                        bounds.right + mHaloPad, bounds.bottom + mHaloPad);
+            }
             mDecor.invalidate();
         }
     }

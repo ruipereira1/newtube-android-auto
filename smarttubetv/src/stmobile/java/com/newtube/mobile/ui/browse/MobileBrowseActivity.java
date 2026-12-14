@@ -302,6 +302,7 @@ public class MobileBrowseActivity extends MobileActivity
         mFeedSkeleton = findViewById(R.id.mobile_feed_skeleton);
         setupSwipeRefresh();
         mBottomNav = findViewById(R.id.mobile_bottom_nav);
+        moveTabsToTopOnTv();
         mYouPanel = findViewById(R.id.mobile_you_panel);
         mYouRows = findViewById(R.id.mobile_you_rows);
         mYouAccountText = findViewById(R.id.mobile_you_account_text);
@@ -914,10 +915,141 @@ public class MobileBrowseActivity extends MobileActivity
         if (CastVolumeKeys.onDispatchKeyEvent(this, event)) {
             return true;
         }
-        if (onTvBackInFeed(event) || onTvLeftToTabs(event)) {
+        if (onTvBackInFeed(event) || onTvLeftToTabs(event) || onTvDownIntoYou(event)) {
             return true;
         }
-        return super.dispatchKeyEvent(event);
+        // NEWTUBE(android-tv): Back that goes to another tab (the tab history) leaves the focus
+        // wherever it was - often the cast button - so the remote's next keys went astray. The tab
+        // Back brought you to takes the focus.
+        boolean tvBack = event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP
+                && mBottomNav != null && com.newtube.mobile.ui.common.TvMode.isTv(this);
+        int tabBefore = tvBack ? mBottomNav.getSelectedItemId() : 0;
+        boolean handled = super.dispatchKeyEvent(event);
+        if (tvBack && !isFinishing()) {
+            mBottomNav.post(() -> {
+                if (mBottomNav.getSelectedItemId() != tabBefore) {
+                    focusSelectedTab();
+                }
+            });
+        }
+        return handled;
+    }
+
+    /**
+     * NEWTUBE(android-tv): on a TV the tabs (Home, Subscriptions, History...) sit at the top, under
+     * the title, like the TV apps. At the bottom, under a feed that never ends, the remote's down
+     * arrow could never reach them - it only loaded more videos. At the top, up always gets there.
+     *
+     * <p>Done by re-pointing the layout's constraints, so the phone layout file stays as it is:
+     * the tabs go under the title bar, the header (chips, resume card) under the tabs, and every
+     * view that ended above the tabs now ends at the bottom of the screen.
+     */
+    /** NEWTUBE(android-tv): the first focus of this screen has been placed (see onWindowFocusChanged). */
+    private boolean mTvStartFocusDone;
+
+    /**
+     * NEWTUBE(android-tv): Android gives the first focus to the first focusable view in the layout,
+     * which on Home is the cast button in the top corner - so the remote's first OK opened the
+     * cast sheet. On a TV the screen starts on the tab you are on (Home) instead; down goes into
+     * the chips and the feed from there. Called from {@link #onWindowFocusChanged}.
+     */
+    private void placeTvStartFocus(boolean hasFocus) {
+        if (!hasFocus || mTvStartFocusDone || mBottomNav == null
+                || !com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+            return;
+        }
+        mTvStartFocusDone = true;
+        mBottomNav.post(() -> {
+            View focused = getCurrentFocus();
+            boolean inTopBar = focused != null && (focused.getId() == R.id.mobile_cast_button
+                    || focused.getId() == R.id.mobile_search_button);
+            if (focused != null && !inTopBar) {
+                return; // something already chose where to start (a restored screen)
+            }
+            View tab = mBottomNav.findViewById(mBottomNav.getSelectedItemId());
+            if (tab == null || !tab.requestFocus()) {
+                mBottomNav.requestFocus();
+            }
+        });
+    }
+
+    private void moveTabsToTopOnTv() {
+        if (mBottomNav == null || !com.newtube.mobile.ui.common.TvMode.isTv(this)
+                || !(mBottomNav.getParent() instanceof androidx.constraintlayout.widget.ConstraintLayout)) {
+            return;
+        }
+        androidx.constraintlayout.widget.ConstraintLayout root =
+                (androidx.constraintlayout.widget.ConstraintLayout) mBottomNav.getParent();
+        androidx.constraintlayout.widget.ConstraintSet set = new androidx.constraintlayout.widget.ConstraintSet();
+        set.clone(root);
+        int nav = R.id.mobile_bottom_nav;
+        int parent = androidx.constraintlayout.widget.ConstraintSet.PARENT_ID;
+        int top = androidx.constraintlayout.widget.ConstraintSet.TOP;
+        int bottom = androidx.constraintlayout.widget.ConstraintSet.BOTTOM;
+        for (int i = 0; i < root.getChildCount(); i++) {
+            int id = root.getChildAt(i).getId();
+            if (id == View.NO_ID || id == nav) {
+                continue;
+            }
+            androidx.constraintlayout.widget.ConstraintSet.Constraint c = set.getConstraint(id);
+            if (c != null && c.layout.bottomToTop == nav) {
+                set.connect(id, bottom, parent, bottom);
+            }
+        }
+        set.clear(nav, bottom);
+        set.clear(nav, top);
+        set.connect(nav, top, R.id.mobile_title_bar, bottom);
+        set.connect(R.id.mobile_home_header, top, nav, bottom);
+        set.connect(R.id.mobile_you_panel, top, nav, bottom);
+        set.applyTo(root);
+
+        // When the view that had focus goes away (a tab switch, Back to the previous tab, a list
+        // reloading), Android hands focus to the first focusable view in the layout - the cast
+        // button in the top corner - and the remote's next keys go astray there (OK opened the
+        // cast sheet, right opened Search). Send it to the tab you are on instead. Going up from
+        // the tabs to cast/search on purpose still works: then the old focus is a live tab.
+        root.getViewTreeObserver().addOnGlobalFocusChangeListener((oldFocus, newFocus) -> {
+            if (newFocus == null || (newFocus.getId() != R.id.mobile_cast_button
+                    && newFocus.getId() != R.id.mobile_search_button)) {
+                return;
+            }
+            boolean lost = oldFocus == null || !oldFocus.isAttachedToWindow() || !oldFocus.isShown();
+            if (lost) {
+                mBottomNav.post(this::focusSelectedTab);
+            }
+        });
+    }
+
+    /**
+     * NEWTUBE(android-tv): down from the tabs while You is open goes into its list (Sign in,
+     * Channels, Playlists...). Android's own search picks the nearest view below, and under the
+     * You tab, at the right edge, that is the mini player in the corner, so the list was skipped.
+     */
+    private boolean onTvDownIntoYou(KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_DPAD_DOWN
+                || !com.newtube.mobile.ui.common.TvMode.isTv(this)
+                || mBottomNav == null || mYouPanel == null || mYouPanel.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        View focused = getCurrentFocus();
+        if (focused == null || !isInside(focused, mBottomNav)) {
+            return false;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            mYouPanel.requestFocus(View.FOCUS_DOWN);
+        }
+        return true;
+    }
+
+    /** NEWTUBE(android-tv): focus on the tab you are on (Home, Subscriptions...). */
+    private void focusSelectedTab() {
+        if (mBottomNav == null) {
+            return;
+        }
+        View tab = mBottomNav.findViewById(mBottomNav.getSelectedItemId());
+        if (tab == null || !tab.requestFocus()) {
+            mBottomNav.requestFocus();
+        }
     }
 
     /**
@@ -2317,6 +2449,7 @@ public class MobileBrowseActivity extends MobileActivity
         if (hasFocus) {
             SystemPipBridge.restoreFromLauncher(this);
         }
+        placeTvStartFocus(hasFocus); // NEWTUBE(android-tv)
     }
 
     /**

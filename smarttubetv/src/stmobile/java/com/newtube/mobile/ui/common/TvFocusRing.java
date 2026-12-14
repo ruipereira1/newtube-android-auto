@@ -83,15 +83,56 @@ public final class TvFocusRing {
             setBounds(mEmpty);
             return;
         }
+        focused = pictureOf(focused);
         focused.getLocationInWindow(mViewLocation);
         mDecor.getLocationInWindow(mDecorLocation);
         int left = mViewLocation[0] - mDecorLocation[0];
         int top = mViewLocation[1] - mDecorLocation[1];
         // A view scaled up on focus (some buttons animate) is framed at its drawn size.
-        int width = Math.round(focused.getWidth() * focused.getScaleX());
-        int height = Math.round(focused.getHeight() * focused.getScaleY());
+        // The picture of a lifted card is scaled by its parent: take every scale up the tree.
+        float scaleX = 1f;
+        float scaleY = 1f;
+        for (View v = focused; v != null && v != mDecor; ) {
+            scaleX *= v.getScaleX();
+            scaleY *= v.getScaleY();
+            v = v.getParent() instanceof View ? (View) v.getParent() : null;
+        }
+        int width = Math.round(focused.getWidth() * scaleX);
+        int height = Math.round(focused.getHeight() * scaleY);
         mBounds.set(left - mPadding, top - mPadding, left + width + mPadding, top + height + mPadding);
         setBounds(mBounds);
+    }
+
+    /**
+     * A video card is framed around its picture, not its whole block of text, as in the design:
+     * the ring sits on the thumbnail. Anything without a dominant picture is framed whole.
+     */
+    private static View pictureOf(View focused) {
+        if (!(focused instanceof android.view.ViewGroup)) {
+            return focused;
+        }
+        View picture = findPicture((android.view.ViewGroup) focused, focused.getWidth(), focused.getHeight());
+        return picture != null ? picture : focused;
+    }
+
+    private static View findPicture(android.view.ViewGroup group, int width, int height) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) {
+                continue;
+            }
+            if (child instanceof android.widget.ImageView && child.getWidth() >= width * 0.8f
+                    && child.getHeight() >= height * 0.4f) {
+                return child;
+            }
+            if (child instanceof android.view.ViewGroup) {
+                View found = findPicture((android.view.ViewGroup) child, width, height);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private void setBounds(Rect bounds) {

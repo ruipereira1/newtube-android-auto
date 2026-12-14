@@ -319,6 +319,19 @@ public class MobileBrowseActivity extends MobileActivity
             mCastButton.setVisibility(View.GONE); // NEWTUBE(tv): this IS the TV - nothing to cast to
         }
         com.newtube.mobile.ui.common.TvPremium.install(this);
+        if (com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+            View resumeTitle = findViewById(R.id.mobile_home_resume_title);
+            TextView resumeCaption = null;
+            if (resumeTitle != null && resumeTitle.getParent() instanceof ViewGroup
+                    && ((ViewGroup) resumeTitle.getParent()).getChildAt(0) instanceof TextView) {
+                resumeCaption = (TextView) ((ViewGroup) resumeTitle.getParent()).getChildAt(0);
+            }
+            com.newtube.mobile.ui.common.TvPremium.styleTitle(
+                    (TextView) findViewById(R.id.mobile_title_bar));
+            com.newtube.mobile.ui.common.TvPremium.styleResumeCard(
+                    findViewById(R.id.mobile_home_resume),
+                    findViewById(R.id.mobile_home_resume_thumb), resumeCaption);
+        }
         mTopBar = new BrowseTopBar(this, () -> getOnBackPressedDispatcher().onBackPressed());
 
         mMiniPlayerBar = findViewById(R.id.mobile_mini_player);
@@ -1002,10 +1015,19 @@ public class MobileBrowseActivity extends MobileActivity
         }
         set.clear(nav, bottom);
         set.clear(nav, top);
-        set.connect(nav, top, R.id.mobile_title_bar, bottom);
-        set.connect(R.id.mobile_home_header, top, nav, bottom);
+        float tvDensity = getResources().getDisplayMetrics().density;
+        // NEWTUBE(tv premium): a centred glass capsule on the title row, as in the design.
+        set.connect(nav, top, parent, top, Math.round(12 * tvDensity));
+        set.connect(nav, androidx.constraintlayout.widget.ConstraintSet.START, parent,
+                androidx.constraintlayout.widget.ConstraintSet.START);
+        set.connect(nav, androidx.constraintlayout.widget.ConstraintSet.END, parent,
+                androidx.constraintlayout.widget.ConstraintSet.END);
+        set.constrainWidth(nav, Math.round(560 * tvDensity));
+        set.constrainHeight(nav, Math.round(60 * tvDensity));
+        set.connect(R.id.mobile_home_header, top, nav, bottom, Math.round(14 * tvDensity));
         set.connect(R.id.mobile_you_panel, top, nav, bottom);
         set.applyTo(root);
+        com.newtube.mobile.ui.common.TvPremium.styleTabs(mBottomNav);
 
         // When the view that had focus goes away (a tab switch, Back to the previous tab, a list
         // reloading), Android hands focus to the first focusable view in the layout - the cast
@@ -1440,6 +1462,12 @@ public class MobileBrowseActivity extends MobileActivity
                 : R.drawable.bg_home_chip);
         int padH = Math.round(14 * density);
         int padV = Math.round(7 * density);
+        if (com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+            chip.setBackground(com.newtube.mobile.ui.common.TvPremium.chip(this, selected));
+            chip.setTextColor(com.newtube.mobile.ui.common.TvPremium.chipText(selected));
+            padH = Math.round(18 * density);
+            padV = Math.round(8 * density);
+        }
         chip.setPadding(padH, padV, padH, padV);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

@@ -211,6 +211,9 @@ public class MobileSignInActivity extends MobileActivity implements SignInView {
             // Never auto-open the browser: this screen's job is to explain what's about to
             // happen first (user feedback); "Continue with Google" launches the approval page.
             applyState(State.READY);
+            if (com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+                showTvSignIn(mFullSignInUrl);
+            }
         });
     }
 
@@ -307,7 +310,101 @@ public class MobileSignInActivity extends MobileActivity implements SignInView {
         }
     }
 
+    /**
+     * NEWTUBE(android-tv): sign in from the phone. A TV box usually has no browser, so "Continue
+     * with Google" handed the approval page to the only app that takes youtube.com links - the
+     * official YouTube app, which then signed ITSELF in and NewTube never was. On a TV this screen
+     * does what TV apps do: a big QR code of the approval page (code already filled in) and the
+     * short address with the code to type, for the phone; nothing is opened on the TV. The
+     * presenter's token poll finishes the sign-in as soon as the phone approves.
+     */
+    private void showTvSignIn(String url) {
+        if (!(mContent instanceof android.view.ViewGroup)) {
+            return;
+        }
+        android.view.ViewGroup content = (android.view.ViewGroup) mContent;
+        TextView lead = findViewById(R.id.mobile_signin_lead);
+        if (lead != null) {
+            lead.setText(R.string.mobile_signin_tv_lead);
+        }
+        // The phone steps ("Tap Continue with Google"...) sit between the lead and the code label.
+        View codeLabel = findViewById(R.id.mobile_signin_code_label);
+        boolean between = false;
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View child = content.getChildAt(i);
+            if (child == lead) {
+                between = true;
+            } else if (child == codeLabel) {
+                between = false;
+            } else if (between) {
+                child.setVisibility(View.GONE);
+            }
+        }
+        mOpenButton.setVisibility(View.GONE);
+        View manualHint = findViewById(R.id.mobile_signin_manual_hint);
+        if (manualHint != null) {
+            manualHint.setVisibility(View.GONE);
+        }
+        View copyHint = findViewById(R.id.mobile_signin_copy_hint);
+        if (copyHint != null) {
+            copyHint.setVisibility(View.GONE); // "tap to copy" means nothing with a remote
+        }
+        mUrlView.setOnClickListener(null);
+        mUrlView.setClickable(false);
+        mUrlView.setFocusable(false);
+        mUrlView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 28);
+
+        android.widget.ImageView qr = content.findViewWithTag("tv-signin-qr");
+        if (qr == null) {
+            qr = new android.widget.ImageView(this);
+            qr.setTag("tv-signin-qr");
+            qr.setContentDescription(getString(R.string.mobile_signin_tv_lead));
+            int size = Math.round(200 * getResources().getDisplayMetrics().density); // fits a 1080p screen with the code and address
+            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(size, size);
+            lp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            int margin = Math.round(8 * getResources().getDisplayMetrics().density);
+            lp.topMargin = margin;
+            lp.bottomMargin = margin;
+            content.addView(qr, content.indexOfChild(lead) + 1, lp);
+        }
+        android.graphics.Bitmap bitmap = qrBitmap(url, 480);
+        if (bitmap != null) {
+            qr.setImageBitmap(bitmap);
+            qr.setVisibility(View.VISIBLE);
+        } else {
+            qr.setVisibility(View.GONE);
+        }
+        mCodeCard.requestFocus();
+    }
+
+    /** Black-on-white QR code of the text, with its quiet zone, or null if it cannot be encoded. */
+    @Nullable
+    private static android.graphics.Bitmap qrBitmap(String text, int size) {
+        if (TextUtils.isEmpty(text)) {
+            return null;
+        }
+        try {
+            com.google.zxing.common.BitMatrix matrix = new com.google.zxing.qrcode.QRCodeWriter()
+                    .encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
+                            java.util.Collections.singletonMap(com.google.zxing.EncodeHintType.MARGIN, 2));
+            int w = matrix.getWidth();
+            int h = matrix.getHeight();
+            int[] pixels = new int[w * h];
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    pixels[y * w + x] = matrix.get(x, y) ? 0xFF000000 : 0xFFFFFFFF;
+                }
+            }
+            return android.graphics.Bitmap.createBitmap(pixels, w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private void openSignInUrl() {
+        if (com.newtube.mobile.ui.common.TvMode.isTv(this)) {
+            return; // NEWTUBE(android-tv): approval happens on the phone (showTvSignIn)
+        }
         // Prefer the full URL (code pre-filled). Custom Tab / system browser, like the TV
         // "Login from browser" action does with the full URL.
         String url = !TextUtils.isEmpty(mFullSignInUrl) ? mFullSignInUrl : mSignInUrl;

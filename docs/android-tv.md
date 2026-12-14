@@ -29,6 +29,13 @@ NewTube then shows up on the TV's home screen and in its app list, with its own 
 | Player, controls shown | Arrows and OK | Move between the buttons and press them. |
 | Player | Play/Pause, Rewind, Fast-forward keys | Work at any time. |
 
+## Signing in
+
+A TV box usually has no web browser, so on a TV the sign-in screen does not open anything (before, the
+official YouTube app took the link and signed itself in instead of NewTube). It shows a QR code and a short
+address with a code: scan the QR code with your phone, or open the address on your phone and type the code,
+then allow access. NewTube signs in by itself a few seconds later.
+
 ## How it works (for developers)
 
 - `TvMode` decides once whether the app runs on a TV (TV UI mode, or a leanback device

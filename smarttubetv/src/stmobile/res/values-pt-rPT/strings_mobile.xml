@@ -183,6 +183,7 @@
     <string name="mobile_signin_copy_hint">Toca no código para o copiar</string>
     <string name="mobile_signin_code_copied">Código copiado</string>
     <string name="mobile_signin_open_button">Continuar com o Google</string>
+    <string name="mobile_signin_tv_lead">No telemóvel, lê o código QR — ou abre o endereço abaixo e escreve o código. O NewTube inicia sessão sozinho assim que permitires o acesso.</string>
     <string name="mobile_signin_manual_hint">O botão não funciona? Abre este endereço em qualquer browser e escreve o código:</string>
     <string name="mobile_signin_notification">A iniciar sessão com o Google\u2026</string>
     <string name="mobile_signin_waiting_title">À espera da Google\u2026</string>
